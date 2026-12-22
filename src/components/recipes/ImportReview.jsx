@@ -163,7 +163,7 @@ export default function ImportReview({ preview, onCancel }) {
       {preview.blocked ? (
         <Notice
           title="La recette n'a pas pu être lue"
-          lines={['Ce site bloque la lecture ou la page ne contient pas de recette. Remplissez la fiche à la main.']}
+          lines={['Le site bloque la lecture, ou sa page est écrite d\'une façon que l\'app ne comprend pas. Remplissez la fiche à la main : le lien est gardé.']}
         />
       ) : null}
       {preview.warnings?.length ? <Notice title="Attention" lines={preview.warnings} /> : null}

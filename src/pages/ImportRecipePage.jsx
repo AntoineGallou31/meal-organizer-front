@@ -81,6 +81,9 @@ export default function ImportRecipePage() {
                 </span>
               </Button>
             </div>
+            {isReading ? (
+              <p className="mt-2 text-center text-xs text-sage-700">Quelques secondes, jusqu'à 45 pour certains sites.</p>
+            ) : null}
           </form>
         </Block>
       )}
