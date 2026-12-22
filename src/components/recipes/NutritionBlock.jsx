@@ -1,6 +1,7 @@
 import { AlertTriangle } from 'lucide-react'
 import { countEstimatedLines, getMissingNutritionIngredients, getNutritionPerServing } from '../../lib/nutrition'
 import { Block, BlockTitle } from '../ui'
+import MicronutrientsPanel from './MicronutrientsPanel'
 
 export default function NutritionBlock({ recipe }) {
   if (!recipe?.nutrition) return null
@@ -31,6 +32,8 @@ export default function NutritionBlock({ recipe }) {
             Poids moyens utilisés pour {estimated} ingrédient{estimated > 1 ? 's' : ''} sans grammes.
           </p>
         ) : null}
+
+        <MicronutrientsPanel recipe={recipe} />
 
         {values && missing.length > 0 ? (
           <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">

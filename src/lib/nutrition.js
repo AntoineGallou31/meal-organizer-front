@@ -17,6 +17,39 @@ export function getNutritionPerServing(recipe) {
   }))
 }
 
+// Minéraux et vitamines, avec les apports de référence par jour pour un adulte
+// (règlement UE 1169/2011, annexe XIII)
+const MICRONUTRIENTS = [
+  { key: 'iron_mg', label: 'Fer', unit: 'mg', reference: 14 },
+  { key: 'magnesium_mg', label: 'Magnésium', unit: 'mg', reference: 375 },
+  { key: 'calcium_mg', label: 'Calcium', unit: 'mg', reference: 800 },
+  { key: 'potassium_mg', label: 'Potassium', unit: 'mg', reference: 2000 },
+  { key: 'zinc_mg', label: 'Zinc', unit: 'mg', reference: 10 },
+  { key: 'vitamin_b9_ug', label: 'Vitamine B9', unit: 'µg', reference: 200 },
+  { key: 'vitamin_b12_ug', label: 'Vitamine B12', unit: 'µg', reference: 2.5 },
+  { key: 'vitamin_c_mg', label: 'Vitamine C', unit: 'mg', reference: 80 },
+  { key: 'vitamin_d_ug', label: 'Vitamine D', unit: 'µg', reference: 5 },
+]
+
+// En dessous, trop d'ingrédients sans donnée : le total est signalé comme incomplet
+const COMPLETE_SHARE = 0.9
+
+const formatAmount = (value) =>
+  value.toLocaleString('fr-FR', { maximumFractionDigits: value < 10 ? 1 : 0 })
+
+// Par portion ; null si l'API ne les a pas calculés
+export function getMicronutrientsPerServing(recipe) {
+  const values = recipe?.nutrition?.micronutrients
+  if (!values) return null
+  return MICRONUTRIENTS.filter(({ key }) => Number.isFinite(values[key]?.value)).map(({ key, label, unit, reference }) => ({
+    key,
+    label,
+    amount: `${formatAmount(values[key].value)} ${unit}`,
+    percent: Math.round((values[key].value / reference) * 100),
+    isIncomplete: values[key].known < COMPLETE_SHARE,
+  }))
+}
+
 // Ingrédients absents du calcul. Le sel, les épices et les ingrédients facultatifs, volontairement
 // laissés de côté par l'API (`ignored`), n'en font pas partie.
 export function getMissingNutritionIngredients(recipe) {
