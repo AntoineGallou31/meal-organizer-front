@@ -22,61 +22,15 @@ import { api } from '../lib/api'
 import { getUpcomingDays } from '../lib/week'
 import { formatCompleteWith, getDishTypeLabel } from '../lib/dishType'
 import { getProteinLabel } from '../lib/protein'
+import { scaleIngredientText } from '../lib/quantities'
 import { MONTHS } from '../lib/seasonality'
+import { addQuantitiesToSteps } from '../lib/stepQuantities'
 
 // Le backend peut ne pas encore connaître les favoris (colonne absente) ou être en mode démo
 function getFavoriteErrorMessage(error) {
   if (error?.details?.code === 'DEMO_READ_ONLY') return 'Modification désactivée sur la démo'
   if (error instanceof TypeError) return 'Pas de connexion au serveur'
   return 'Les favoris ne sont pas disponibles pour le moment'
-}
-
-function parseQuantityToken(token) {
-  const trimmed = token.trim()
-
-  if (/^\d+\s+\d+\/\d+$/.test(trimmed)) {
-    const [whole, fraction] = trimmed.split(/\s+/)
-    const [num, den] = fraction.split('/')
-    const denominator = Number(den)
-    if (!denominator) return null
-    return Number(whole) + Number(num) / denominator
-  }
-
-  if (/^\d+\/\d+$/.test(trimmed)) {
-    const [num, den] = trimmed.split('/')
-    const denominator = Number(den)
-    if (!denominator) return null
-    return Number(num) / denominator
-  }
-
-  const normalized = trimmed.replace(',', '.')
-  const value = Number(normalized)
-  return Number.isFinite(value) ? value : null
-}
-
-function formatScaledQuantity(value) {
-  if (!Number.isFinite(value)) return ''
-  const rounded = Math.round(value * 100) / 100
-  if (Number.isInteger(rounded)) return String(rounded)
-  return String(rounded).replace('.', ',')
-}
-
-function scaleIngredientText(ingredient, ratio) {
-  if (!ingredient || !Number.isFinite(ratio) || ratio <= 0 || ratio === 1) return ingredient
-
-  // Handle common Unicode fractions often found in imported recipes.
-  const normalized = ingredient
-    .replace(/½/g, '1/2')
-    .replace(/⅓/g, '1/3')
-    .replace(/⅔/g, '2/3')
-    .replace(/¼/g, '1/4')
-    .replace(/¾/g, '3/4')
-
-  return normalized.replace(/\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?/g, (match) => {
-    const quantity = parseQuantityToken(match)
-    if (quantity == null) return match
-    return formatScaledQuantity(quantity * ratio)
-  })
 }
 
 export default function RecipeDetailPage() {
@@ -161,6 +115,7 @@ export default function RecipeDetailPage() {
   const renderedIngredients = (recipe?.ingredients ?? []).map((ingredient) =>
     scaleIngredientText(ingredient, scalingRatio),
   )
+  const renderedSteps = addQuantitiesToSteps(recipe?.steps, recipe?.ingredients, scalingRatio)
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -467,9 +422,20 @@ export default function RecipeDetailPage() {
 
               <BlockTitle>Préparation</BlockTitle>
               <List>
-                {(recipe.steps ?? []).length > 0 ? (
-                  (recipe.steps ?? []).map((step, index) => (
-                    <ListItem key={`${step}-${index}`} title={`${step}`} />
+                {renderedSteps.length > 0 ? (
+                  renderedSteps.map((parts, index) => (
+                    <ListItem
+                      key={index}
+                      title={parts.map((part, partIndex) =>
+                        part.quantity ? (
+                          <span key={partIndex} className="text-terracotta-700">
+                            {' '}({part.quantity.replace(/ /g, '\u00a0')})
+                          </span>
+                        ) : (
+                          part.text
+                        ),
+                      )}
+                    />
                   ))
                 ) : (
                   <ListItem
