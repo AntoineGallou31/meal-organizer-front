@@ -16,7 +16,12 @@ import {
 import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { COMPLETE_WITH, DISH_TYPES } from '../lib/dishType'
+import { PROTEIN_CATEGORIES } from '../lib/protein'
 import { MONTHS } from '../lib/seasonality'
+
+// Valeur du champ « Contient du gluten » : '' tant que ce n'est pas précisé
+const glutenToField = (value) => (typeof value === 'boolean' ? String(value) : '')
+const fieldToGluten = (value) => (value === '' ? null : value === 'true')
 
 const toggleClassName = (checked) =>
   [
@@ -31,7 +36,6 @@ function recipeToFormDefaults(recipe) {
     return {
       title: '',
       imageUrl: '',
-      prepTime: '',
       servings: '',
       sourceUrl: '',
       ingredientsText: '',
@@ -42,7 +46,6 @@ function recipeToFormDefaults(recipe) {
   return {
     title: recipe.title ?? '',
     imageUrl: recipe.imageUrl ?? '',
-    prepTime: recipe.prepTime ?? '',
     servings: recipe.servings ?? '',
     sourceUrl: recipe.sourceUrl ?? '',
     ingredientsText: (recipe.ingredients ?? []).join('\n'),
@@ -53,7 +56,6 @@ function recipeToFormDefaults(recipe) {
 function formToPayload(formData, { categories = [], selectedCategoryIds = [] } = {}) {
   const title = String(formData.get('title') ?? '').trim()
   const imageUrl = String(formData.get('imageUrl') ?? '').trim()
-  const prepTime = String(formData.get('prepTime') ?? '').trim()
   const servings = String(formData.get('servings') ?? '').trim()
   const sourceUrl = String(formData.get('sourceUrl') ?? '').trim()
   const ingredientsText = String(formData.get('ingredientsText') ?? '')
@@ -67,7 +69,6 @@ function formToPayload(formData, { categories = [], selectedCategoryIds = [] } =
   return {
     title,
     imageUrl: imageUrl || null,
-    prepTime: prepTime === '' ? null : Number(prepTime),
     servings: servings === '' ? null : Number(servings),
     sourceUrl: sourceUrl || null,
     ingredients: ingredientsText
@@ -105,6 +106,15 @@ function RecipeFormFields({
   const initialCompleteWith = (isEdit ? recipe?.completeWith : null) ?? []
   const [dishType, setDishType] = useState(initialDishType)
   const [completeWith, setCompleteWith] = useState(initialCompleteWith)
+
+  const initialProtein = (isEdit ? recipe?.proteinCategory : null) ?? ''
+  const initialGluten = glutenToField(isEdit ? recipe?.containsGluten : null)
+  const initialVariant = (isEdit ? recipe?.glutenFreeVariant : null) ?? ''
+  const initialVerified = Boolean(isEdit && recipe?.verified)
+  const [proteinCategory, setProteinCategory] = useState(initialProtein)
+  const [gluten, setGluten] = useState(initialGluten)
+  const [glutenFreeVariant, setGlutenFreeVariant] = useState(initialVariant)
+  const [verified, setVerified] = useState(initialVerified)
 
   const saveMutation = useMutation({
     mutationFn: async (payload) => {
@@ -145,10 +155,21 @@ function RecipeFormFields({
     const dishTypeChanged =
       dishType !== initialDishType ||
       [...completeWith].sort().join() !== [...initialCompleteWith].sort().join()
+    const glutenChanged =
+      gluten !== initialGluten || (gluten === 'true' && glutenFreeVariant.trim() !== initialVariant)
     saveMutation.mutate({
       ...payload,
       months: selectedMonths,
       ...(dishTypeChanged ? { dishType: dishType || null, completeWith } : {}),
+      ...(proteinCategory !== initialProtein ? { proteinCategory: proteinCategory || null } : {}),
+      ...(glutenChanged
+        ? {
+            containsGluten: fieldToGluten(gluten),
+            glutenFreeVariant: gluten === 'true' ? glutenFreeVariant.trim() || null : null,
+          }
+        : {}),
+      // Envoyé seulement s'il change : l'API date la vérification du moment
+      ...(verified !== initialVerified ? { verified } : {}),
     })
   }
 
@@ -176,8 +197,6 @@ function RecipeFormFields({
       <BlockTitle>Informations</BlockTitle>
       <List>
         <ListInput type="text" label="Titre" name="title" required defaultValue={defaultValues.title} />
-
-        <ListInput type="number" label="Temps (min)" name="prepTime" min="1" defaultValue={defaultValues.prepTime} />
 
         <ListInput type="number" label="Portions" name="servings" min="1" defaultValue={defaultValues.servings} />
 
@@ -289,6 +308,44 @@ function RecipeFormFields({
         </>
       ) : null}
 
+      <BlockTitle>Protéine et gluten</BlockTitle>
+      <List>
+        <ListInput
+          type="select"
+          label="Protéine principale (optionnel)"
+          value={proteinCategory}
+          onChange={(event) => setProteinCategory(event.target.value)}
+        >
+          <option value="">Non précisée</option>
+          {PROTEIN_CATEGORIES.map((protein) => (
+            <option key={protein.value} value={protein.value}>
+              {protein.label}
+            </option>
+          ))}
+        </ListInput>
+
+        <ListInput
+          type="select"
+          label="Contient du gluten"
+          value={gluten}
+          onChange={(event) => setGluten(event.target.value)}
+        >
+          <option value="">Non précisé</option>
+          <option value="false">Non</option>
+          <option value="true">Oui</option>
+        </ListInput>
+
+        {gluten === 'true' ? (
+          <ListInput
+            type="text"
+            label="Variante sans gluten pour Sophie (optionnel)"
+            placeholder="Ex. quinoa à la place de la semoule"
+            value={glutenFreeVariant}
+            onChange={(event) => setGlutenFreeVariant(event.target.value)}
+          />
+        ) : null}
+      </List>
+
       <BlockTitle>Mois de disponibilité (optionnel)</BlockTitle>
       <div className="grid grid-cols-3 gap-2 px-4 pb-2">
         {MONTHS.map((month) => {
@@ -307,6 +364,16 @@ function RecipeFormFields({
           )
         })}
       </div>
+
+      <label className="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-sage-800">
+        <input
+          type="checkbox"
+          className="size-5 accent-sage-700"
+          checked={verified}
+          onChange={(event) => setVerified(event.target.checked)}
+        />
+        Recette vérifiée
+      </label>
 
       <Block className="grid grid-cols-2 gap-2">
         <Button tonal type="button" large disabled={saveMutation.isPending} onClick={() => navigate(isEdit ? `/recipes/${id}` : '/recipes')}>

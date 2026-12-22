@@ -19,7 +19,6 @@ function normalizeRecipe(recipe) {
     ...recipe,
     imageUrl: recipe.imageUrl ?? null,
     category: primaryCategory,
-    prepTime: recipe.prepTime ?? null,
     sourceUrl: recipe.sourceUrl ?? null,
     createdAt: recipe.createdAt ?? null,
     type: recipe.type ?? null,

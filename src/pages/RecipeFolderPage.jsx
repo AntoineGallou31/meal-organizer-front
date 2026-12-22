@@ -15,6 +15,8 @@ import useRecipeStats from '../hooks/useRecipeStats'
 import useScrollRestoration from '../hooks/useScrollRestoration'
 import useUpdateSearchParams from '../hooks/useUpdateSearchParams'
 import { api } from '../lib/api'
+import { getDishTypeLabel } from '../lib/dishType'
+import { getProteinLabel } from '../lib/protein'
 import {
   FOLDER_FILTER_IDS,
   formatListCount,
@@ -82,13 +84,23 @@ export default function RecipeFolderPage() {
       )
   const active = parseFolderFilters(searchParams.get('f'), filterIds)
   const popular = !isSuggestions && searchParams.get('sort') === 'popular'
-  const hasFilters = active.size > 0 || popular || search.trim() !== ''
+  // Une valeur inconnue dans l'URL est ignorée
+  const getChoice = (key, getLabel) => {
+    const value = isSuggestions ? '' : (searchParams.get(key) ?? '')
+    return getLabel(value) ? value : ''
+  }
+  const protein = getChoice('proteine', getProteinLabel)
+  const dishType = getChoice('type', getDishTypeLabel)
+  const hasChoice = protein !== '' || dishType !== ''
+  const hasFilters = active.size > 0 || hasChoice || popular || search.trim() !== ''
 
   const filters = {
     ...folder.filter,
     search: term || undefined,
     month: folder.filter.month ?? (active.has('saison') ? getCurrentMonth().value : undefined),
-    prepMax: active.has('rapide') ? 30 : undefined,
+    proteinCategory: protein || undefined,
+    dishType: dishType || undefined,
+    gluten: active.has('sans-gluten') ? false : undefined,
     cooked: active.has('jamais') ? 'never' : undefined,
     sort: popular ? 'popular' : undefined,
     includeCookCount: true,
@@ -119,13 +131,13 @@ export default function RecipeFolderPage() {
       .join(' · ')
 
   // Total connu seulement sans recherche ni filtre (ou avec le seul filtre de saison, via `season_count`)
-  const onlySeason = active.size === 1 && active.has('saison') && !popular && search.trim() === ''
+  const onlySeason = active.size === 1 && active.has('saison') && !hasChoice && !popular && search.trim() === ''
   const knownTotal = !hasFilters ? folder.total : onlySeason ? folder.seasonCount : null
   const qualifier = (plural) =>
     [
       active.has('jamais') ? (plural ? 'jamais faites' : 'jamais faite') : null,
       active.has('saison') ? 'de saison' : null,
-      active.has('rapide') ? 'en moins de 30 min' : null,
+      active.has('sans-gluten') ? 'sans gluten' : null,
     ]
       .filter(Boolean)
       .join(', ')
@@ -137,7 +149,7 @@ export default function RecipeFolderPage() {
     updateSearchParams({ f: serializeFolderFilters(next) })
   }
 
-  const clearFilters = () => updateSearchParams({ q: null, f: null, sort: null })
+  const clearFilters = () => updateSearchParams({ q: null, f: null, proteine: null, type: null, sort: null })
 
   // Venu de la liste des dossiers : revenir en arrière la retrouve à la même position
   const handleBack = (event) => {
@@ -224,6 +236,10 @@ export default function RecipeFolderPage() {
             filterIds={filterIds}
             active={active}
             onToggle={toggleFilter}
+            protein={protein}
+            onProteinChange={(value) => updateSearchParams({ proteine: value })}
+            dishType={dishType}
+            onDishTypeChange={(value) => updateSearchParams({ type: value })}
             popular={popular}
             onTogglePopular={() => updateSearchParams({ sort: popular ? null : 'popular' })}
           />

@@ -1,6 +1,6 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import clsx from 'clsx'
-import { ArrowRightLeft, BookOpen, Clock, Copy, Ellipsis, Trash2 } from 'lucide-react'
+import { ArrowRightLeft, BookOpen, Copy, Ellipsis, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { formatRecipeMeta } from '../../lib/mealPlan'
 import RecipeThumb from './RecipeThumb'
@@ -21,8 +21,7 @@ export default function RecipeCard({ item, pending = false, actionsId, onMove, o
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-[15px]/5 font-medium text-sage-900">{title}</span>
         {meta ? (
-          <span className="flex items-center gap-[5px] text-xs text-sage-500">
-            {recipe?.prepTime ? <Clock size={13} aria-hidden="true" className="flex-none" /> : null}
+          <span className="text-xs text-sage-500">
             {meta}
           </span>
         ) : null}

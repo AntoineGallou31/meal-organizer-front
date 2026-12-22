@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, BadgeCheck, ChevronLeft, Clock3, Flame, Heart, Leaf, Pencil, Trash2, Users, Utensils, MoreVertical } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, ChevronLeft, Flame, Drumstick, Heart, Leaf, Pencil, Trash2, Users, Utensils, Wheat, WheatOff, MoreVertical } from 'lucide-react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import {
   Block,
@@ -17,9 +17,11 @@ import {
   Sheet,
 } from '../components/ui'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import NutritionBlock from '../components/recipes/NutritionBlock'
 import { api } from '../lib/api'
 import { getUpcomingDays } from '../lib/week'
 import { formatCompleteWith, getDishTypeLabel } from '../lib/dishType'
+import { getProteinLabel } from '../lib/protein'
 import { MONTHS } from '../lib/seasonality'
 
 // Le backend peut ne pas encore connaître les favoris (colonne absente) ou être en mode démo
@@ -348,11 +350,6 @@ export default function RecipeDetailPage() {
                     ))}
                   </div>
                 ) : null}
-                {recipe.prepTime ? (
-                  <span className="inline-flex items-center gap-1">
-                    <Clock3 size={15} /> {recipe.prepTime} min
-                  </span>
-                ) : null}
                 {recipe.servings ? (
                   <span className="inline-flex items-center gap-1">
                     <Users size={15} /> {recipe.servings} personnes
@@ -371,12 +368,33 @@ export default function RecipeDetailPage() {
                       : null}
                   </span>
                 ) : null}
+                {getProteinLabel(recipe.proteinCategory) ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Drumstick size={15} aria-hidden="true" /> {getProteinLabel(recipe.proteinCategory)}
+                  </span>
+                ) : null}
+                {typeof recipe.containsGluten === 'boolean' ? (
+                  <span className="inline-flex items-center gap-1">
+                    {recipe.containsGluten ? (
+                      <Wheat size={15} aria-hidden="true" />
+                    ) : (
+                      <WheatOff size={15} aria-hidden="true" />
+                    )}
+                    {recipe.containsGluten ? 'Contient du gluten' : 'Sans gluten'}
+                  </span>
+                ) : null}
                 {recipe.verified ? (
                   <span className="inline-flex items-center gap-1 font-medium text-sage-900">
                     <BadgeCheck size={15} aria-hidden="true" /> Vérifiée
                   </span>
                 ) : null}
                 </div>
+                {recipe.glutenFreeVariant ? (
+                  <p className="px-4 pb-4 text-sm text-sage-700">
+                    <span className="font-semibold text-sage-900">Sans gluten pour Sophie :</span>{' '}
+                    {recipe.glutenFreeVariant}
+                  </p>
+                ) : null}
               </Block>
 
               {(recipe.months ?? []).length > 0 ? (
@@ -444,6 +462,8 @@ export default function RecipeDetailPage() {
                   />
                 )}
               </List>
+
+              <NutritionBlock recipe={recipe} />
 
               <BlockTitle>Préparation</BlockTitle>
               <List>

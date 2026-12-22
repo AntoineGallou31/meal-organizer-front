@@ -45,8 +45,8 @@ export function getFolderPath(id, search = '') {
   return `/recipes/folder/${encodeURIComponent(id)}${search}`
 }
 
-// Filtres cumulables d'un dossier, dans l'ordre où ils sont écrits dans l'URL (`?f=saison,rapide,jamais`)
-export const FOLDER_FILTER_IDS = ['saison', 'rapide', 'jamais']
+// Filtres cumulables d'un dossier, dans l'ordre où ils sont écrits dans l'URL (`?f=saison,sans-gluten`)
+export const FOLDER_FILTER_IDS = ['saison', 'sans-gluten', 'jamais']
 
 export function parseFolderFilters(value, availableIds = FOLDER_FILTER_IDS) {
   const requested = new Set(String(value ?? '').split(','))
@@ -106,15 +106,11 @@ export function isInCurrentMonth(recipe, month = getCurrentMonth().value) {
   return (recipe?.months ?? []).some((value) => normalizeText(value) === target)
 }
 
-// "30 min · faite 4 fois", "jamais faite"… Le nombre de fois n'est affiché que si l'API le calcule
+// "faite 4 fois", "jamais faite"… Le nombre de fois n'est affiché que si l'API le calcule
 export function formatRecipeCardMeta(recipe, { withCookCount = false } = {}) {
   const cookCount = recipe?.cookCount ?? 0
-  return [
-    recipe?.prepTime ? `${recipe.prepTime} min` : null,
-    withCookCount ? (cookCount > 0 ? `faite ${cookCount} fois` : 'jamais faite') : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  if (!withCookCount) return ''
+  return cookCount > 0 ? `faite ${cookCount} fois` : 'jamais faite'
 }
 
 // Teintes utilisées quand une recette n'a pas de photo et qu'aucune couleur de dossier ne s'applique

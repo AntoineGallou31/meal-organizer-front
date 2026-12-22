@@ -49,9 +49,6 @@ export default function RecipePickerSheet({
                   onClick={() => onPick(recipe)}
                 >
                   <span className="font-semibold text-sage-900">{recipe.title}</span>
-                  <span className="text-xs text-sage-700">
-                    {recipe.prepTime ? `${recipe.prepTime} min` : 'Temps inconnu'}
-                  </span>
                 </button>
               </li>
             ))}

@@ -53,11 +53,9 @@ export function getItemLabel(item) {
   return item.recipe?.title ?? 'Recette'
 }
 
-// "35 min · Soupes", sans les parties inconnues
+// Nom de la catégorie, ou « » si elle est inconnue
 export function formatRecipeMeta(recipe) {
-  return [recipe?.prepTime ? `${recipe.prepTime} min` : null, recipe?.category]
-    .filter(Boolean)
-    .join(' · ')
+  return recipe?.category ?? ''
 }
 
 export function getMealPlanKey(dateOrWeek) {
