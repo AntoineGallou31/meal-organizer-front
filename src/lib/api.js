@@ -240,16 +240,16 @@ export const api = {
   deleteRecipe: (id) => apiRequest(`/api/recipes/${id}`, {
     method: 'DELETE',
   }),
-  importRecipe: async (url, options = {}) => {
-    const result = await apiRequest('/api/recipes/import', {
-      method: 'POST',
-      body: JSON.stringify({
-        url,
-        forceImport: options.forceImport === true,
-      }),
-    })
-    return normalizeRecipe(result)
-  },
+  // Lit la page et propose une fiche, sans rien enregistrer
+  previewImport: (url) => apiRequest('/api/recipes/import/preview', {
+    method: 'POST',
+    body: JSON.stringify({ url }),
+  }),
+  // Valeurs nutritionnelles d'une liste d'ingrédients, sans rien enregistrer
+  analyzeIngredients: ({ ingredients, servings }) => apiRequest('/api/recipes/analyze', {
+    method: 'POST',
+    body: JSON.stringify({ ingredients, servings }),
+  }),
   getCategories: async (withCount = true) => {
     const data = await apiRequest(`/api/categories${toQueryString({ withCount })}`)
     return Array.isArray(data) ? data.map(normalizeCategory) : []
