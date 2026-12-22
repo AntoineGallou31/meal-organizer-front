@@ -116,6 +116,11 @@ export function getCurrentMonth() {
   return MONTHS[new Date().getMonth()]
 }
 
+// Mois d'une date YYYY-MM-DD
+export function getMonthOfDate(date) {
+  return MONTHS[Number(date.slice(5, 7)) - 1]
+}
+
 export function getCurrentSeason() {
   const month = new Date().getMonth() + 1
   return getSeasonForMonth(month)

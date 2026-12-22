@@ -2,22 +2,15 @@ import { useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Leaf, Plus } from 'lucide-react'
-import { api } from '../../lib/api'
-import { formatRecipeMeta } from '../../lib/mealPlan'
-import { pickFallbackColor } from '../../lib/recipes'
+import { formatRecipeCardMeta, pickFallbackColor, seasonIdeasQueryOptions } from '../../lib/recipes'
 import CoverImage from './CoverImage'
 import { CARD_CLASS, FOCUS_RING } from './styles'
 
-const IDEAS_COUNT = 6
-
 // Carrousel « Idées de saison » du mode sélection : toucher une carte ajoute la recette au créneau
-export default function SeasonCarousel({ slotLabel, onPick, disabled }) {
+export default function SeasonCarousel({ date, slotLabel, onPick, disabled }) {
   const titleId = useId()
-  // Mêmes paramètres et même clé que les idées du panneau de créneau du Planning
-  const suggestionsQuery = useQuery({
-    queryKey: ['planning-suggestions'],
-    queryFn: () => api.getRecipeSuggestions({ page: 1, limit: IDEAS_COUNT }),
-  })
+  // Les mêmes que dans le panneau de créneau du Planning
+  const suggestionsQuery = useQuery(seasonIdeasQueryOptions(date))
   const ideas = suggestionsQuery.data?.items ?? []
 
   // Rien à proposer (ou idées indisponibles) : la section disparaît, les dossiers restent
@@ -43,7 +36,6 @@ export default function SeasonCarousel({ slotLabel, onPick, disabled }) {
       ) : (
         <ul className="flex gap-3 overflow-x-auto px-4 pt-0.5 pb-3">
           {ideas.map((recipe) => {
-            const meta = formatRecipeMeta(recipe)
             return (
               <li key={recipe.id} className="flex-none">
                 <button
@@ -68,7 +60,7 @@ export default function SeasonCarousel({ slotLabel, onPick, disabled }) {
                   </span>
                   <span className="flex flex-col gap-px px-1">
                     <span className="line-clamp-2 text-[13px]/[17px] font-medium">{recipe.title}</span>
-                    {meta ? <span className="text-xs text-sage-500">{meta}</span> : null}
+                    <span className="text-xs text-sage-500">{formatRecipeCardMeta(recipe, { withCookCount: true })}</span>
                   </span>
                 </button>
               </li>

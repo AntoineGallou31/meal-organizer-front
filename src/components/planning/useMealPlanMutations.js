@@ -10,6 +10,7 @@ import {
   patchItemInWeek,
   removeItemFromWeek,
 } from '../../lib/mealPlan'
+import { SUGGESTIONS_KEY } from '../../lib/recipes'
 
 const MUTATION_KEY = ['meal-plan']
 // Permet de masquer les items dont la suppression est en vol (useMutationState)
@@ -53,6 +54,8 @@ export default function useMealPlanMutations({ onError } = {}) {
   const invalidateWhenIdle = () => {
     if (queryClient.isMutating({ mutationKey: MUTATION_KEY }) <= 1) {
       queryClient.invalidateQueries({ queryKey: ['meal-plan'] })
+      // Rechargées à la prochaine ouverture : la liste affichée ne bouge pas sous le doigt
+      queryClient.invalidateQueries({ queryKey: SUGGESTIONS_KEY, refetchType: 'none' })
     }
   }
 

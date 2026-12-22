@@ -1,21 +1,17 @@
 import { useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Leaf, Plus } from 'lucide-react'
-import { api } from '../../lib/api'
 import { formatRecipeMeta } from '../../lib/mealPlan'
+import { formatRecipeCardMeta, seasonIdeasQueryOptions } from '../../lib/recipes'
 import RecipeThumb from './RecipeThumb'
 
 const VISIBLE_IDEAS = 3
-// On en demande plus que nécessaire pour en garder 3 une fois exclues celles déjà au menu
-const FETCHED_IDEAS = 6
 
-export default function SeasonIdeas({ slotLabel, excludedRecipeIds, onAdd }) {
+export default function SeasonIdeas({ date, slotLabel, excludedRecipeIds, onAdd }) {
   const titleId = useId()
-  const suggestionsQuery = useQuery({
-    queryKey: ['planning-suggestions'],
-    queryFn: () => api.getRecipeSuggestions({ page: 1, limit: FETCHED_IDEAS }),
-  })
+  const suggestionsQuery = useQuery(seasonIdeasQueryOptions(date))
 
+  // Plus d'idées sont chargées que montrées, pour en garder 3 sans celles déjà au menu
   const ideas = (suggestionsQuery.data?.items ?? [])
     .filter((recipe) => !excludedRecipeIds.has(recipe.id))
     .slice(0, VISIBLE_IDEAS)
@@ -44,9 +40,11 @@ export default function SeasonIdeas({ slotLabel, excludedRecipeIds, onAdd }) {
               <RecipeThumb recipe={recipe} className="size-11 rounded-[10px]" />
               <div className="flex min-w-0 flex-1 flex-col gap-px">
                 <span className="text-sm/[19px] font-medium text-sage-900">{recipe.title}</span>
-                {formatRecipeMeta(recipe) ? (
-                  <span className="text-xs text-sage-500">{formatRecipeMeta(recipe)}</span>
-                ) : null}
+                <span className="text-xs text-sage-500">
+                  {[formatRecipeMeta(recipe), formatRecipeCardMeta(recipe, { withCookCount: true })]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
               </div>
               <button
                 type="button"

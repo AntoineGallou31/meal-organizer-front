@@ -7,6 +7,7 @@ import FolderMenu from '../components/recipes/FolderMenu'
 import PickErrorToast from '../components/recipes/PickErrorToast'
 import RecipeResults from '../components/recipes/RecipeResults'
 import SearchField from '../components/recipes/SearchField'
+import SuggestionTabs from '../components/recipes/SuggestionTabs'
 import { FOCUS_RING, ROUND_BUTTON_CLASS } from '../components/recipes/styles'
 import useCategories from '../hooks/useCategories'
 import useDebouncedValue from '../hooks/useDebouncedValue'
@@ -22,17 +23,18 @@ import {
   formatListCount,
   formatRecipeCount,
   formatSlotName,
+  getSeasonMonth,
   getSelection,
   getSpecialFolder,
-  isInCurrentMonth,
+  isInSeason,
   parseFolderFilters,
   RECIPES_PAGE_SIZE,
   serializeFolderFilters,
+  SUGGESTIONS_KEY,
 } from '../lib/recipes'
-import { getCurrentMonth } from '../lib/seasonality'
 
 // Dossier affiché : une catégorie, ou l'un des dossiers spéciaux (suggestions, saison, favoris)
-function useFolder(folderId) {
+function useFolder(folderId, seasonMonth) {
   const categoriesQuery = useCategories()
   const special = getSpecialFolder(folderId)
   const categories = categoriesQuery.data
@@ -40,8 +42,10 @@ function useFolder(folderId) {
 
   if (special) {
     const filter =
-      special.id === 'saison' ? { month: getCurrentMonth().value } : special.id === 'favoris' ? { favorite: true } : {}
-    const total = special.statKey ? (stats?.[special.statKey] ?? null) : null
+      special.id === 'saison' ? { month: seasonMonth } : special.id === 'favoris' ? { favorite: true } : {}
+    // Les compteurs « de saison » de l'API valent pour le mois en cours
+    const hasStat = special.statKey && (special.id !== 'saison' || seasonMonth === getSeasonMonth())
+    const total = hasStat ? (stats?.[special.statKey] ?? null) : null
 
     return { special, name: special.name, color: special.color, filter, total, seasonCount: null }
   }
@@ -56,7 +60,7 @@ function useFolder(folderId) {
     // La liste peut se charger sans attendre les catégories
     filter: { categoryId: folderId },
     total: category?.recipe_count ?? null,
-    seasonCount: category?.season_count ?? null,
+    seasonCount: seasonMonth === getSeasonMonth() ? (category?.season_count ?? null) : null,
   }
 }
 
@@ -65,10 +69,11 @@ export default function RecipeFolderPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const [searchParams, updateSearchParams] = useUpdateSearchParams()
-  const folder = useFolder(folderId)
   const statsQuery = useRecipeStats()
   // Mode sélection : les cartes ajoutent la recette au créneau du planning
   const selection = getSelection(searchParams)
+  const seasonMonth = getSeasonMonth(selection)
+  const folder = useFolder(folderId, seasonMonth)
   const pick = usePickRecipe(selection)
   // Une API qui répond aux stats calcule aussi `cookCount` et connaît `cooked=never`
   const apiUpToDate = statsQuery.isSuccess
@@ -97,7 +102,7 @@ export default function RecipeFolderPage() {
   const filters = {
     ...folder.filter,
     search: term || undefined,
-    month: folder.filter.month ?? (active.has('saison') ? getCurrentMonth().value : undefined),
+    month: folder.filter.month ?? (active.has('saison') ? seasonMonth : undefined),
     proteinCategory: protein || undefined,
     dishType: dishType || undefined,
     gluten: active.has('sans-gluten') ? false : undefined,
@@ -107,13 +112,16 @@ export default function RecipeFolderPage() {
     summary: true,
   }
 
+  // Suggestions : plats complets, ou accompagnements et soupes (`?type=accompagnement`)
+  const suggestionType = searchParams.get('type') === 'accompagnement' ? 'accompagnement' : 'plat-complet'
+  const suggestionFilters = { dishType: suggestionType, date: selection?.date }
+
   const recipesQuery = useInfiniteQuery({
-    // Sous ['recipe-suggestions'] : rafraîchi comme les autres suggestions quand une recette change
-    queryKey: isSuggestions ? ['recipe-suggestions', 'folder'] : ['recipes', 'folder', folderId, filters],
+    queryKey: isSuggestions ? [...SUGGESTIONS_KEY, 'folder', suggestionFilters] : ['recipes', 'folder', folderId, filters],
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       isSuggestions
-        ? api.getRecipeSuggestions({ page: pageParam, limit: RECIPES_PAGE_SIZE })
+        ? api.getRecipeSuggestions({ ...suggestionFilters, page: pageParam, limit: RECIPES_PAGE_SIZE })
         : api.getRecipesPage({ ...filters, page: pageParam, limit: RECIPES_PAGE_SIZE }),
     getNextPageParam: (lastPage, allPages) => (lastPage?.hasMore ? allPages.length + 1 : undefined),
     enabled: !folder.notFound,
@@ -132,7 +140,7 @@ export default function RecipeFolderPage() {
 
   // Total connu seulement sans recherche ni filtre (ou avec le seul filtre de saison, via `season_count`)
   const onlySeason = active.size === 1 && active.has('saison') && !hasChoice && !popular && search.trim() === ''
-  const knownTotal = !hasFilters ? folder.total : onlySeason ? folder.seasonCount : null
+  const knownTotal = isSuggestions ? recipesQuery.data?.pages[0]?.total : !hasFilters ? folder.total : onlySeason ? folder.seasonCount : null
   const qualifier = (plural) =>
     [
       active.has('jamais') ? (plural ? 'jamais faites' : 'jamais faite') : null,
@@ -158,10 +166,10 @@ export default function RecipeFolderPage() {
     navigate(-1)
   }
 
-  const inSeasonList = folder.special?.id === 'saison' || active.has('saison')
+  const inSeasonList = isSuggestions || folder.special?.id === 'saison' || active.has('saison')
   const getCardProps = (recipe) => ({
     color: folder.color,
-    seasonBadge: inSeasonList || isInCurrentMonth(recipe),
+    seasonBadge: inSeasonList || isInSeason(recipe, seasonMonth),
     // Les suggestions et le tri par popularité calculent les compteurs, même sur une API ancienne
     withCookCount: apiUpToDate || popular || isSuggestions,
     ...(selection
@@ -244,6 +252,13 @@ export default function RecipeFolderPage() {
             onTogglePopular={() => updateSearchParams({ sort: popular ? null : 'popular' })}
           />
         </>
+      ) : null}
+
+      {isSuggestions ? (
+        <SuggestionTabs
+          value={suggestionType}
+          onChange={(value) => updateSearchParams({ type: value === 'accompagnement' ? value : null })}
+        />
       ) : null}
 
       <section aria-label="Recettes du dossier" className={clsx('px-4', showFilters ? 'pt-2.5' : 'pt-3.5')}>

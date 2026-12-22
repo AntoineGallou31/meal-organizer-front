@@ -12,8 +12,9 @@ import { formatDayLong, getSlotLabel } from '../../lib/mealPlan'
 import {
   formatSlotName,
   getPlanningPath,
+  getSeasonMonth,
   getVisibleFolders,
-  isInCurrentMonth,
+  isInSeason,
   pickFallbackColor,
 } from '../../lib/recipes'
 import FolderList from './FolderList'
@@ -49,10 +50,11 @@ export default function RecipePicker({ selection }) {
   const handleBack = useBackToPlanning()
 
   const slotName = formatSlotName(selection)
+  const seasonMonth = getSeasonMonth(selection)
 
   const getCardProps = (recipe) => ({
     color: pickFallbackColor(recipe.id),
-    seasonBadge: isInCurrentMonth(recipe),
+    seasonBadge: isInSeason(recipe, seasonMonth),
     withCookCount: statsQuery.isSuccess,
     onPick: pick.mutate,
     pickLabel: `Ajouter ${recipe.title} au ${slotName}`,
@@ -87,7 +89,7 @@ export default function RecipePicker({ selection }) {
         <RecipeSearchResults term={term} getCardProps={getCardProps} />
       ) : (
         <>
-          <SeasonCarousel slotLabel={slotName} onPick={pick.mutate} disabled={pick.isPending} />
+          <SeasonCarousel date={selection.date} slotLabel={slotName} onPick={pick.mutate} disabled={pick.isPending} />
           <FolderList
             categoriesQuery={categoriesQuery}
             folders={folders}

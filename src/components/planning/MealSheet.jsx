@@ -279,6 +279,7 @@ function MealSheetBody({
         <div aria-hidden="true" className="h-px flex-none bg-sage-100" />
 
         <SeasonIdeas
+          date={date}
           slotLabel={slotLabel}
           excludedRecipeIds={excludedRecipeIds}
           onAdd={(recipe) => onAddItem({ date, slot, type: 'recipe', recipe })}

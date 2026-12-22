@@ -1,6 +1,7 @@
 import dayjs from 'dayjs'
 import { getSlotLabel, isSlotKey } from './mealPlan'
-import { getCurrentMonth } from './seasonality'
+import { api } from './api'
+import { getCurrentMonth, getMonthOfDate } from './seasonality'
 
 export const RECIPES_PAGE_SIZE = 10
 
@@ -24,7 +25,7 @@ export function getVisibleFolders(categories, sort = 'filled') {
 }
 
 // Dossiers spéciaux, ouverts depuis les raccourcis. `statKey` : compteur de GET /api/recipes/stats.
-// Suggestions : les mêmes recettes que les « Idées de saison » du planning (GET /api/recipes/suggestions).
+// Suggestions : les mêmes règles que les « Idées de saison » du planning (GET /api/recipes/suggestions).
 export const SPECIAL_FOLDERS = {
   suggestions: {
     id: 'suggestions',
@@ -101,7 +102,12 @@ export function formatListCount({ count, hasMore, total = null, noun = ['recette
   return suffix ? `${text} ${suffix}` : text
 }
 
-export function isInCurrentMonth(recipe, month = getCurrentMonth().value) {
+// Mois à regarder pour la saison : celui du repas à remplir, sinon le mois en cours
+export function getSeasonMonth(selection) {
+  return (selection ? getMonthOfDate(selection.date) : getCurrentMonth()).value
+}
+
+export function isInSeason(recipe, month) {
   const target = normalizeText(month)
   return (recipe?.months ?? []).some((value) => normalizeText(value) === target)
 }
@@ -122,6 +128,19 @@ export function pickFallbackColor(seed) {
     hash = (hash * 31 + char.charCodeAt(0)) | 0
   }
   return FALLBACK_COLORS[Math.abs(hash) % FALLBACK_COLORS.length]
+}
+
+// Clé commune à toutes les suggestions : l'invalider les rafraîchit partout
+export const SUGGESTIONS_KEY = ['recipe-suggestions']
+
+const IDEAS_COUNT = 6
+
+// « Idées de saison » d'un repas : des plats complets, de saison à sa date et pas au menu autour
+export function seasonIdeasQueryOptions(date) {
+  return {
+    queryKey: [...SUGGESTIONS_KEY, 'ideas', date],
+    queryFn: () => api.getRecipeSuggestions({ page: 1, limit: IDEAS_COUNT, date, dishType: 'plat-complet' }),
+  }
 }
 
 // Fond teinté d'une couleur de catégorie (~15 %)

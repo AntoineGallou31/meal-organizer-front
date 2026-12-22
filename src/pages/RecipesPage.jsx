@@ -21,7 +21,8 @@ import {
   getFolderPath,
   getSelection,
   getVisibleFolders,
-  isInCurrentMonth,
+  getSeasonMonth,
+  isInSeason,
   pickFallbackColor,
   SPECIAL_FOLDERS,
 } from '../lib/recipes'
@@ -179,7 +180,7 @@ function FoldersPage() {
 
   const getCardProps = (recipe) => ({
     color: pickFallbackColor(recipe.id),
-    seasonBadge: isInCurrentMonth(recipe),
+    seasonBadge: isInSeason(recipe, getSeasonMonth()),
     withCookCount: statsQuery.isSuccess,
     onNavigate: saveScroll,
   })
