@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ChevronLeft, Clock3, Flame, Heart, Leaf, Pencil, Trash2, Users, MoreVertical } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, ChevronLeft, Clock3, Flame, Heart, Leaf, Pencil, Trash2, Users, MoreVertical } from 'lucide-react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import {
   Block,
@@ -360,6 +360,11 @@ export default function RecipeDetailPage() {
                 {recipe.cookCount > 0 ? (
                   <span className="inline-flex items-center gap-1">
                     <Flame size={15} /> Faite {recipe.cookCount} fois
+                  </span>
+                ) : null}
+                {recipe.verified ? (
+                  <span className="inline-flex items-center gap-1 font-medium text-sage-900">
+                    <BadgeCheck size={15} aria-hidden="true" /> Vérifiée
                   </span>
                 ) : null}
                 </div>
