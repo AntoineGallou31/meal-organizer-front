@@ -28,3 +28,28 @@ export function getMissingNutritionIngredients(recipe) {
       reason: line.foodId ? 'quantité inconnue' : 'non reconnu',
     }))
 }
+
+// Lignes sans aliment ou sans poids : elles empêchent d'enregistrer
+export const isBlockingLine = (line) => line.issue === 'food' || line.issue === 'grams'
+
+export const countEstimatedLines = (lines = []) =>
+  lines.filter((line) => line.status !== 'ignored' && line.gramsSource === 'estimated').length
+
+// Corrections déjà enregistrées avec la recette, { texte de l'ingrédient: correction }
+export function getSavedCorrections(recipe) {
+  return Object.fromEntries(
+    (recipe?.ingredientsAnalysis ?? [])
+      .filter((line) => line.matchMethod === 'manual')
+      .map(({ rawText, status, foodId, foodName, grams }) => [
+        rawText,
+        status === 'ignored' ? { ignored: true } : { foodId, foodName, grams },
+      ]),
+  )
+}
+
+// Seulement les corrections des lignes encore présentes, au format de l'API
+export function toCorrectionList(corrections, ingredients) {
+  return Object.entries(corrections)
+    .filter(([rawText]) => ingredients.includes(rawText))
+    .map(([rawText, { ignored, foodId, grams }]) => (ignored ? { rawText, ignored: true } : { rawText, foodId, grams }))
+}

@@ -1,5 +1,5 @@
 import { AlertTriangle } from 'lucide-react'
-import { getMissingNutritionIngredients, getNutritionPerServing } from '../../lib/nutrition'
+import { countEstimatedLines, getMissingNutritionIngredients, getNutritionPerServing } from '../../lib/nutrition'
 import { Block, BlockTitle } from '../ui'
 
 export default function NutritionBlock({ recipe }) {
@@ -7,6 +7,7 @@ export default function NutritionBlock({ recipe }) {
 
   const values = getNutritionPerServing(recipe)
   const missing = getMissingNutritionIngredients(recipe)
+  const estimated = countEstimatedLines(recipe.ingredientsAnalysis)
 
   return (
     <>
@@ -24,6 +25,12 @@ export default function NutritionBlock({ recipe }) {
         ) : (
           <p className="text-sm text-sage-700">Indiquez le nombre de portions pour voir ces valeurs.</p>
         )}
+
+        {values && estimated > 0 ? (
+          <p className="mt-4 text-xs text-sage-700">
+            Poids moyens utilisés pour {estimated} ingrédient{estimated > 1 ? 's' : ''} sans grammes.
+          </p>
+        ) : null}
 
         {values && missing.length > 0 ? (
           <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">

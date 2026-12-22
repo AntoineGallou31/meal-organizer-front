@@ -246,10 +246,11 @@ export const api = {
     body: JSON.stringify({ url }),
   }),
   // Valeurs nutritionnelles d'une liste d'ingrédients, sans rien enregistrer
-  analyzeIngredients: ({ ingredients, servings }) => apiRequest('/api/recipes/analyze', {
+  analyzeIngredients: (payload) => apiRequest('/api/recipes/analyze', {
     method: 'POST',
-    body: JSON.stringify({ ingredients, servings }),
+    body: JSON.stringify(payload),
   }),
+  searchFoods: (search) => apiRequest(`/api/foods${toQueryString({ search })}`),
   getCategories: async (withCount = true) => {
     const data = await apiRequest(`/api/categories${toQueryString({ withCount })}`)
     return Array.isArray(data) ? data.map(normalizeCategory) : []

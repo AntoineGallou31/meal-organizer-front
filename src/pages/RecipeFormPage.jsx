@@ -14,8 +14,12 @@ import {
   Preloader,
 } from '../components/ui'
 import { useNavigate, useParams } from 'react-router-dom'
+import IngredientsCheck from '../components/recipes/IngredientsCheck'
+import { useIngredientsAnalysis } from '../hooks/useIngredientsAnalysis'
 import { api } from '../lib/api'
 import { COMPLETE_WITH, DISH_TYPES } from '../lib/dishType'
+import { toLines } from '../lib/importReview'
+import { getSavedCorrections, toCorrectionList } from '../lib/nutrition'
 import { PROTEIN_CATEGORIES } from '../lib/protein'
 import { MONTHS } from '../lib/seasonality'
 
@@ -140,9 +144,24 @@ function RecipeFormFields({
   })
 
   const defaultValues = recipeToFormDefaults(isEdit ? recipe : null)
+  const [ingredientsText, setIngredientsText] = useState(defaultValues.ingredientsText)
+  const [servingsText, setServingsText] = useState(String(defaultValues.servings))
+  const [corrections, setCorrections] = useState(() => getSavedCorrections(isEdit ? recipe : null))
+  const ingredients = toLines(ingredientsText)
+  const servings = Number(servingsText)
+  const analysis = useIngredientsAnalysis({
+    ingredients,
+    servings: Number.isInteger(servings) && servings > 0 ? servings : null,
+    corrections,
+    // Le type de plat n'est rempli que pour les plats : les autres n'ont pas les mêmes repères
+    isMeal: Boolean(dishType),
+  })
+  // Une recette sans ingrédients reste possible, un calcul incomplet non
+  const canSave = analysis.status === 'ready' || analysis.status === 'empty'
 
   const handleSubmit = (event) => {
     event.preventDefault()
+    if (!canSave || saveMutation.isPending) return
     if (isEdit && selectedCategoryIds.length === 0) {
       setCategoryError('Selectionne au moins une categorie.')
       return
@@ -160,6 +179,8 @@ function RecipeFormFields({
     saveMutation.mutate({
       ...payload,
       months: selectedMonths,
+      ingredientCorrections: toCorrectionList(corrections, ingredients),
+      checkNutrition: true,
       ...(dishTypeChanged ? { dishType: dishType || null, completeWith } : {}),
       ...(proteinCategory !== initialProtein ? { proteinCategory: proteinCategory || null } : {}),
       ...(glutenChanged
@@ -198,7 +219,7 @@ function RecipeFormFields({
       <List>
         <ListInput type="text" label="Titre" name="title" required defaultValue={defaultValues.title} />
 
-        <ListInput type="number" label="Portions" name="servings" min="1" defaultValue={defaultValues.servings} />
+        <ListInput type="number" label="Portions" name="servings" min="1" value={servingsText} onChange={(event) => setServingsText(event.target.value)} />
 
         <ListInput
           type="url"
@@ -220,7 +241,8 @@ function RecipeFormFields({
           type="textarea"
           label="Ingrédients (1 ligne = 1 ingrédient)"
           name="ingredientsText"
-          defaultValue={defaultValues.ingredientsText}
+          value={ingredientsText}
+          onChange={(event) => setIngredientsText(event.target.value)}
           inputClassName="min-h-28"
         />
 
@@ -232,6 +254,8 @@ function RecipeFormFields({
           inputClassName="min-h-36"
         />
       </List>
+
+      <IngredientsCheck analysis={analysis} corrections={corrections} onChange={setCorrections} />
 
       <BlockTitle>Catégories</BlockTitle>
 
@@ -375,11 +399,22 @@ function RecipeFormFields({
         Recette vérifiée
       </label>
 
+      {analysis.status === 'blocked' || analysis.status === 'error' ? (
+        <p id="recipe-nutrition" className="px-4 pt-3 text-sm font-semibold text-red-800">
+          Avant d'enregistrer, corrigez les ingrédients signalés dans « Détail du calcul ».
+        </p>
+      ) : null}
+      {saveMutation.isError ? (
+        <List inset strong>
+          <ListItem title="La recette n'a pas été enregistrée" footer={saveMutation.error?.message} />
+        </List>
+      ) : null}
+
       <Block className="grid grid-cols-2 gap-2">
         <Button tonal type="button" large disabled={saveMutation.isPending} onClick={() => navigate(isEdit ? `/recipes/${id}` : '/recipes')}>
           Annuler
         </Button>
-        <Button type="submit" large disabled={saveMutation.isPending}>
+        <Button type="submit" large disabled={!canSave || saveMutation.isPending} aria-describedby="recipe-nutrition">
           <span className="inline-flex items-center gap-2">
             {saveMutation.isPending ? <LoaderCircle size={16} className="animate-spin" /> : null}
             {isEdit ? 'Enregistrer' : 'Créer'}

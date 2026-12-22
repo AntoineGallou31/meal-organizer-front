@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ExternalLink, LoaderCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { useIngredientsAnalysis } from '../../hooks/useIngredientsAnalysis'
 import { api } from '../../lib/api'
 import { COMPLETE_WITH, DISH_TYPES } from '../../lib/dishType'
 import {
@@ -13,10 +14,11 @@ import {
   toLines,
   versionToForm,
 } from '../../lib/importReview'
+import { toCorrectionList } from '../../lib/nutrition'
 import { PROTEIN_CATEGORIES } from '../../lib/protein'
 import { MONTHS } from '../../lib/seasonality'
 import { Block, BlockTitle, Button, List, ListInput, ListItem } from '../ui'
-import NutritionBlock from './NutritionBlock'
+import IngredientsCheck from './IngredientsCheck'
 
 const VERSION_LABELS = {
   household: 'Version pour 4',
@@ -30,15 +32,6 @@ const toggleClassName = (checked) =>
       ? 'border-blue-400 bg-blue-100 text-blue-800'
       : 'border-cream-200 bg-white text-sage-700 active:bg-cream-100',
   ].join(' ')
-
-function useDebounced(value, delay) {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay)
-    return () => clearTimeout(timer)
-  }, [value, delay])
-  return debounced
-}
 
 // « À remplir » si le champ obligatoire est vide, sinon « À vérifier » s'il a été deviné
 function FieldLabel({ text, missing, check }) {
@@ -81,6 +74,8 @@ export default function ImportReview({ preview, onCancel }) {
   const [version, setVersion] = useState('household')
   // Modifications faites dans l'autre version, gardées si on y revient
   const [drafts, setDrafts] = useState({})
+  // Aliments et poids corrigés, par texte d'ingrédient
+  const [corrections, setCorrections] = useState({})
 
   const categoriesQuery = useQuery({
     queryKey: ['categories'],
@@ -97,16 +92,21 @@ export default function ImportReview({ preview, onCancel }) {
 
   const ingredients = toLines(form.ingredientsText)
   const servings = Number.isInteger(Number(form.servings)) && Number(form.servings) > 0 ? Number(form.servings) : null
-  const analysisKey = useDebounced(JSON.stringify({ ingredients, servings }), 700)
-  const nutritionQuery = useQuery({
-    queryKey: ['ingredients-analysis', analysisKey],
-    queryFn: () => api.analyzeIngredients(JSON.parse(analysisKey)),
-    enabled: JSON.parse(analysisKey).ingredients.length > 0,
-    placeholderData: keepPreviousData,
-  })
+  const analysis = useIngredientsAnalysis({ ingredients, servings, corrections, isMeal })
+  // Le calcul nutritionnel doit être complet pour ajouter la recette
+  const nutritionMessage = {
+    blocked: "Nutrition : corrigez les ingrédients signalés en rouge dans « Détail du calcul ».",
+    error: 'Nutrition : le calcul a échoué, réessayez dans « Détail du calcul ».',
+  }[analysis.status]
+  const canSave = missingLabels.length === 0 && analysis.status === 'ready'
 
   const saveMutation = useMutation({
-    mutationFn: () => api.createRecipe(formToRecipe(form, kind)),
+    mutationFn: () =>
+      api.createRecipe({
+        ...formToRecipe(form, kind),
+        ingredientCorrections: toCorrectionList(corrections, ingredients),
+        checkNutrition: true,
+      }),
     onSuccess: (recipe) => {
       queryClient.invalidateQueries({ queryKey: ['recipes'] })
       queryClient.invalidateQueries({ queryKey: ['recipe-suggestions'] })
@@ -154,7 +154,7 @@ export default function ImportReview({ preview, onCancel }) {
 
   const handleSubmit = (event) => {
     event.preventDefault()
-    if (missingLabels.length || saveMutation.isPending) return
+    if (!canSave || saveMutation.isPending) return
     saveMutation.mutate()
   }
 
@@ -259,16 +259,7 @@ export default function ImportReview({ preview, onCancel }) {
         </Block>
       ) : null}
 
-      {ingredients.length && nutritionQuery.data ? (
-        <div className={nutritionQuery.isFetching ? 'opacity-60' : ''}>
-          <NutritionBlock recipe={nutritionQuery.data} />
-        </div>
-      ) : null}
-      {nutritionQuery.isError ? (
-        <List inset strong>
-          <ListItem title="Valeurs nutritionnelles indisponibles" footer={nutritionQuery.error?.message} />
-        </List>
-      ) : null}
+      <IngredientsCheck analysis={analysis} corrections={corrections} onChange={setCorrections} />
 
       <BlockTitle>Préparation</BlockTitle>
       <List>
@@ -389,6 +380,11 @@ export default function ImportReview({ preview, onCancel }) {
           À remplir avant l'ajout : {missingLabels.join(', ')}.
         </p>
       ) : null}
+      {nutritionMessage ? (
+        <p id="import-nutrition" className="px-4 pt-3 text-sm font-semibold text-red-800">
+          {nutritionMessage}
+        </p>
+      ) : null}
       {saveMutation.isError ? (
         <List inset strong>
           <ListItem title="La recette n'a pas été ajoutée" footer={saveMutation.error?.message} />
@@ -399,8 +395,8 @@ export default function ImportReview({ preview, onCancel }) {
         <Button
           type="submit"
           large
-          disabled={missingLabels.length > 0 || saveMutation.isPending}
-          aria-describedby={missingLabels.length ? 'import-missing' : undefined}
+          disabled={!canSave || saveMutation.isPending}
+          aria-describedby="import-missing import-nutrition"
         >
           <span className="inline-flex items-center gap-2">
             {saveMutation.isPending ? <LoaderCircle size={16} className="animate-spin" /> : null}
