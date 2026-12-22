@@ -33,6 +33,8 @@ const MICRONUTRIENTS = [
 
 // En dessous, trop d'ingrédients sans donnée : le total est signalé comme incomplet
 const COMPLETE_SHARE = 0.9
+// En dessous, le total n'aurait pas de sens : « donnée manquante » à la place
+const MIN_SHARE = 0.5
 
 const formatAmount = (value) =>
   value.toLocaleString('fr-FR', { maximumFractionDigits: value < 10 ? 1 : 0 })
@@ -47,6 +49,7 @@ export function getMicronutrientsPerServing(recipe) {
     amount: `${formatAmount(values[key].value)} ${unit}`,
     percent: Math.round((values[key].value / reference) * 100),
     isIncomplete: values[key].known < COMPLETE_SHARE,
+    isMissing: values[key].known < MIN_SHARE,
   }))
 }
 

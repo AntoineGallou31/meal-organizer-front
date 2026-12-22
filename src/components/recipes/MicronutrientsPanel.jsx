@@ -5,7 +5,7 @@ export default function MicronutrientsPanel({ recipe }) {
   const values = getMicronutrientsPerServing(recipe)
   if (!values?.length) return null
 
-  const hasIncomplete = values.some((value) => value.isIncomplete)
+  const hasIncomplete = values.some((value) => value.isIncomplete && !value.isMissing)
 
   return (
     <details className="group mt-4 border-t border-slate-200 pt-1">
@@ -23,14 +23,20 @@ export default function MicronutrientsPanel({ recipe }) {
           </tr>
         </thead>
         <tbody>
-          {values.map(({ key, label, amount, percent, isIncomplete }) => (
+          {values.map(({ key, label, amount, percent, isIncomplete, isMissing }) => (
             <tr key={key} className="border-t border-slate-100">
               <th scope="row" className="py-1.5 text-left font-normal text-sage-900">
                 {label}
-                {isIncomplete ? ' *' : ''}
+                {isIncomplete && !isMissing ? ' *' : ''}
               </th>
-              <td className="py-1.5 text-right tabular-nums text-sage-900">{amount}</td>
-              <td className="py-1.5 text-right font-semibold tabular-nums text-sage-900">{percent} %</td>
+              {isMissing ? (
+                <td colSpan={2} className="py-1.5 text-right text-sage-700">Donnée manquante</td>
+              ) : (
+                <>
+                  <td className="py-1.5 text-right tabular-nums text-sage-900">{amount}</td>
+                  <td className="py-1.5 text-right font-semibold tabular-nums text-sage-900">{percent} %</td>
+                </>
+              )}
             </tr>
           ))}
         </tbody>
