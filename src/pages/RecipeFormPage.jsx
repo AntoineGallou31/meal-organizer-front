@@ -15,7 +15,16 @@ import {
 } from '../components/ui'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
+import { COMPLETE_WITH, DISH_TYPES } from '../lib/dishType'
 import { MONTHS } from '../lib/seasonality'
+
+const toggleClassName = (checked) =>
+  [
+    'rounded-2xl border px-3 py-3 text-sm font-medium transition',
+    checked
+      ? 'border-blue-400 bg-blue-100 text-blue-800'
+      : 'border-cream-200 bg-white text-sage-700 active:bg-cream-100',
+  ].join(' ')
 
 function recipeToFormDefaults(recipe) {
   if (!recipe) {
@@ -92,6 +101,11 @@ function RecipeFormFields({
     isEdit ? (recipe?.months ?? []).filter((month) => typeof month === 'string') : [],
   )
 
+  const initialDishType = (isEdit ? recipe?.dishType : null) ?? ''
+  const initialCompleteWith = (isEdit ? recipe?.completeWith : null) ?? []
+  const [dishType, setDishType] = useState(initialDishType)
+  const [completeWith, setCompleteWith] = useState(initialCompleteWith)
+
   const saveMutation = useMutation({
     mutationFn: async (payload) => {
       if (isEdit) {
@@ -128,12 +142,25 @@ function RecipeFormFields({
       categories,
       selectedCategoryIds,
     })
-    saveMutation.mutate({ ...payload, months: selectedMonths })
+    const dishTypeChanged =
+      dishType !== initialDishType ||
+      [...completeWith].sort().join() !== [...initialCompleteWith].sort().join()
+    saveMutation.mutate({
+      ...payload,
+      months: selectedMonths,
+      ...(dishTypeChanged ? { dishType: dishType || null, completeWith } : {}),
+    })
   }
 
   const handleCategoryChange = (event) => {
     setCategoryError('')
     setSelectedCategoryIds(event.target.value ? [event.target.value] : [])
+  }
+
+  const toggleCompleteWith = (value) => {
+    setCompleteWith((prev) =>
+      prev.includes(value) ? prev.filter((item) => item !== value) : [...prev, value],
+    )
   }
 
   const toggleMonth = (monthValue) => {
@@ -226,6 +253,42 @@ function RecipeFormFields({
         </List>
       ) : null}
 
+      <BlockTitle>Type de plat</BlockTitle>
+      <List>
+        <ListInput
+          type="select"
+          label="Type de plat (optionnel)"
+          value={dishType}
+          onChange={(event) => setDishType(event.target.value)}
+        >
+          <option value="">Non précisé</option>
+          {DISH_TYPES.map((type) => (
+            <option key={type.value} value={type.value}>
+              {type.label}
+            </option>
+          ))}
+        </ListInput>
+      </List>
+
+      {dishType === 'accompagnement' ? (
+        <>
+          <BlockTitle>À compléter avec</BlockTitle>
+          <div className="grid grid-cols-3 gap-2 px-4 pb-2">
+            {COMPLETE_WITH.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => toggleCompleteWith(item.value)}
+                aria-pressed={completeWith.includes(item.value)}
+                className={toggleClassName(completeWith.includes(item.value))}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+
       <BlockTitle>Mois de disponibilité (optionnel)</BlockTitle>
       <div className="grid grid-cols-3 gap-2 px-4 pb-2">
         {MONTHS.map((month) => {
@@ -237,12 +300,7 @@ function RecipeFormFields({
               type="button"
               onClick={() => toggleMonth(month.value)}
               aria-pressed={checked}
-              className={[
-                'rounded-2xl border px-3 py-3 text-sm font-medium transition',
-                checked
-                  ? 'border-blue-400 bg-blue-100 text-blue-800'
-                  : 'border-cream-200 bg-white text-sage-700 active:bg-cream-100',
-              ].join(' ')}
+              className={toggleClassName(checked)}
             >
               {month.label}
             </button>

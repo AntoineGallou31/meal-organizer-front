@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, BadgeCheck, ChevronLeft, Clock3, Flame, Heart, Leaf, Pencil, Trash2, Users, MoreVertical } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, ChevronLeft, Clock3, Flame, Heart, Leaf, Pencil, Trash2, Users, Utensils, MoreVertical } from 'lucide-react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import {
   Block,
@@ -19,6 +19,7 @@ import {
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { getUpcomingDays } from '../lib/week'
+import { formatCompleteWith, getDishTypeLabel } from '../lib/dishType'
 import { MONTHS } from '../lib/seasonality'
 
 // Le backend peut ne pas encore connaître les favoris (colonne absente) ou être en mode démo
@@ -360,6 +361,14 @@ export default function RecipeDetailPage() {
                 {recipe.cookCount > 0 ? (
                   <span className="inline-flex items-center gap-1">
                     <Flame size={15} /> Faite {recipe.cookCount} fois
+                  </span>
+                ) : null}
+                {getDishTypeLabel(recipe.dishType) ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Utensils size={15} aria-hidden="true" /> {getDishTypeLabel(recipe.dishType)}
+                    {recipe.completeWith?.length > 0
+                      ? `, à compléter avec : ${formatCompleteWith(recipe.completeWith)}`
+                      : null}
                   </span>
                 ) : null}
                 {recipe.verified ? (
