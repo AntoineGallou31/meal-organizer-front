@@ -1,4 +1,3 @@
-import clsx from 'clsx'
 import { PencilLine, Plus } from 'lucide-react'
 import { getItemLabel, splitItems } from '../../lib/mealPlan'
 import RecipeThumb from './RecipeThumb'
@@ -6,71 +5,53 @@ import RecipeThumb from './RecipeThumb'
 const MAX_VISIBLE_RECIPES = 3
 
 const focusRing =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-700 focus-visible:ring-offset-2 focus-visible:ring-offset-sage-50'
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-700 focus-visible:ring-offset-2'
 
-export default function MealCell({ items, label, onOpen }) {
-  if (items.length === 0) {
-    return (
-      <button
-        type="button"
-        aria-label={`Ajouter un repas, ${label}`}
-        onClick={onOpen}
-        className={`flex min-h-14 w-full items-center justify-center rounded-xl border-[1.5px] border-dashed border-sage-300 bg-transparent text-sage-500 transition hover:border-sage-500 hover:bg-white/60 ${focusRing}`}
-      >
-        <Plus size={18} aria-hidden="true" />
-      </button>
-    )
-  }
-
+// Une ligne Midi ou Soir dans la carte du jour : toute la ligne ouvre le créneau
+export default function MealCell({ slotLabel, items, label, onOpen }) {
   const { recipes, notes } = splitItems(items)
   const visibleRecipes = recipes.slice(0, MAX_VISIBLE_RECIPES)
   const hiddenCount = recipes.length - visibleRecipes.length
+  const empty = items.length === 0
   const summary = [...recipes, ...notes].map(getItemLabel).join(', ')
-  // Seulement des notes : la case entière prend la couleur de la note, sans cadre dans le cadre
-  const notesOnly = recipes.length === 0
 
   return (
     <button
       type="button"
-      aria-label={`${label} : ${summary}`}
+      aria-label={empty ? `Ajouter un repas, ${label}` : `${label} : ${summary}`}
       onClick={onOpen}
-      className={clsx(
-        'flex min-h-14 w-full min-w-0 flex-col justify-center gap-1 rounded-xl border p-1 text-left shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition',
-        notesOnly
-          ? 'border-amber-200 bg-amber-100 text-amber-900 hover:border-amber-300'
-          : 'border-sage-200 bg-white text-sage-900 hover:border-sage-300',
-        focusRing,
-      )}
+      className={`grid min-h-11 w-full grid-cols-[44px_minmax(0,1fr)] items-start gap-2 rounded-md border-t border-sage-100 py-1.5 text-left text-sage-900 transition hover:bg-sage-50 ${focusRing}`}
     >
-      {visibleRecipes.map((item) => (
-        // Vignette flottante : le titre repasse dessous dès la 2e ligne et garde toute la largeur
-        <span key={item.id} className="flow-root min-w-0 break-words hyphens-auto px-0.5 py-0.5 text-sm/[18px] font-medium">
-          <RecipeThumb
-            recipe={item.recipe}
-            iconSize={12}
-            iconStrokeWidth={2.2}
-            className="float-left mr-1.5 size-[18px] rounded-[5px]"
-          />
-          {getItemLabel(item)}
-        </span>
-      ))}
+      <span aria-hidden="true" className="pt-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-sage-500">
+        {slotLabel}
+      </span>
 
-      {hiddenCount > 0 ? (
-        <span className="px-0.5 text-sm/[18px] font-medium text-sage-500">+{hiddenCount}</span>
-      ) : null}
+      <span className="flex min-w-0 flex-col gap-1.5">
+        {visibleRecipes.map((item) => (
+          <span key={item.id} className="flex min-w-0 items-center gap-2.5">
+            <RecipeThumb recipe={item.recipe} iconSize={16} className="size-9 rounded-[9px]" />
+            <span className="min-w-0 break-words text-sm/[19px] font-medium">{getItemLabel(item)}</span>
+          </span>
+        ))}
 
-      {notes.map((item) => (
-        <span
-          key={item.id}
-          className={clsx(
-            'flex min-w-0 items-start gap-1 rounded-lg text-amber-900',
-            notesOnly ? 'px-0.5 py-0.5' : 'bg-amber-100 px-1.5 py-1',
-          )}
-        >
-          <PencilLine size={13} aria-hidden="true" className="mt-[3px] flex-none" />
-          <span className="min-w-0 whitespace-pre-line break-words hyphens-auto text-sm/[18px]">{item.note}</span>
-        </span>
-      ))}
+        {hiddenCount > 0 ? (
+          <span className="pl-[46px] text-sm/[19px] font-medium text-sage-500">+{hiddenCount} autre{hiddenCount > 1 ? 's' : ''}</span>
+        ) : null}
+
+        {notes.map((item) => (
+          <span key={item.id} className="flex min-w-0 items-start gap-1.5 text-sm/[19px] text-amber-900">
+            <PencilLine size={14} aria-hidden="true" className="mt-0.5 flex-none text-amber-700" />
+            <span className="min-w-0 whitespace-pre-line break-words">{item.note}</span>
+          </span>
+        ))}
+
+        {empty ? (
+          <span className="flex items-center gap-1 pt-0.5 text-sm font-medium text-terracotta-700">
+            <Plus size={16} aria-hidden="true" />
+            Ajouter
+          </span>
+        ) : null}
+      </span>
     </button>
   )
 }

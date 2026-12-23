@@ -1,65 +1,70 @@
 import clsx from 'clsx'
 import dayjs from 'dayjs'
-import { formatDayShort, getSlotItems, SLOTS } from '../../lib/mealPlan'
-import { getDayLabel } from '../../lib/week'
+import { formatDayShort, formatSlotShort, getSlotItems, SLOTS } from '../../lib/mealPlan'
 import MealCell from './MealCell'
 
-const ROW_GRID = 'grid grid-cols-[34px_minmax(0,1fr)_minmax(0,1fr)] gap-1.5'
+// "Mercredi 23"
+const formatDayTitle = (date) => {
+  const text = formatDayShort(date)
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
 
+// Semaine en liste : une carte par jour, le midi et le soir l'un sous l'autre,
+// pour que les noms de plats et les notes aient toute la largeur de l'écran
 export default function WeekGrid({ days, loading = false, onOpenSlot }) {
   const today = dayjs()
 
   return (
-    <section aria-label="Repas de la semaine" aria-busy={loading} className="flex flex-col gap-1 px-2.5 pt-3">
-      <div className={clsx(ROW_GRID, 'px-1 pb-0.5')}>
-        <span />
-        {SLOTS.map((slot) => (
-          <span key={slot.key} className="text-xs/4 font-semibold uppercase tracking-[0.06em] text-sage-500">
-            {slot.label}
-          </span>
-        ))}
-      </div>
-
+    <section aria-label="Repas de la semaine" aria-busy={loading} className="flex flex-col gap-2.5 px-4 pt-3">
       {days.map((day) => {
         const date = dayjs(day.date)
         const isToday = date.isSame(today, 'day')
         const isPast = date.isBefore(today, 'day')
 
         return (
-          <div
+          <section
             key={day.date}
             aria-current={isToday ? 'date' : undefined}
-            className={clsx(ROW_GRID, 'items-stretch rounded-2xl px-1 py-1', isToday && 'bg-terracotta-50')}
+            aria-labelledby={`day-${day.date}`}
+            className={clsx(
+              'rounded-[18px] border bg-white px-3 pt-2.5 pb-1.5',
+              isToday ? 'border-terracotta-300' : 'border-sage-200',
+            )}
           >
-            <div className="flex flex-col items-center justify-center gap-0.5">
-              <span className={clsx('text-xs/[15px] font-medium', isToday ? 'text-terracotta-700' : 'text-sage-500')}>
-                {getDayLabel(day.date)}
-              </span>
+            <div className="flex items-baseline gap-2 pb-1">
+              <h2
+                id={`day-${day.date}`}
+                className={clsx(
+                  'text-[15px] font-semibold',
+                  isToday ? 'text-terracotta-700' : isPast ? 'text-sage-500' : 'text-sage-900',
+                )}
+              >
+                {formatDayTitle(day.date)}
+              </h2>
               {isToday ? (
-                <span className="flex size-[30px] items-center justify-center rounded-full bg-terracotta-700 text-base font-semibold text-white">
-                  {date.format('D')}
+                <span className="rounded-full bg-terracotta-100 px-2 py-px text-[11px] font-semibold text-terracotta-700">
+                  aujourd'hui
                 </span>
-              ) : (
-                <span className={clsx('flex h-[30px] items-center text-lg font-semibold', isPast ? 'text-sage-500' : 'text-sage-900')}>
-                  {date.format('D')}
-                </span>
-              )}
+              ) : null}
             </div>
 
-            {SLOTS.map((slot) => (
-              <div key={slot.key} className="flex min-w-0">
-                {loading ? (
-                  <div aria-hidden="true" className="min-h-14 w-full animate-pulse rounded-[14px] bg-sage-100" />
-                ) : (
-                  <MealCell
-                    items={getSlotItems(day, slot.key)}
-                    label={`${formatDayShort(day.date)}, ${slot.label.toLowerCase()}`}
-                    onOpen={() => onOpenSlot(day.date, slot.key)}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
+            {SLOTS.map((slot) =>
+              loading ? (
+                <div key={slot.key} aria-hidden="true" className="grid grid-cols-[44px_minmax(0,1fr)] gap-2 border-t border-sage-100 py-1.5">
+                  <span className="pt-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-sage-500">{slot.label}</span>
+                  <span className="h-8 animate-pulse rounded-lg bg-sage-100" />
+                </div>
+              ) : (
+                <MealCell
+                  key={slot.key}
+                  slotLabel={slot.label}
+                  items={getSlotItems(day, slot.key)}
+                  label={formatSlotShort(day.date, slot.key)}
+                  onOpen={() => onOpenSlot(day.date, slot.key)}
+                />
+              ),
+            )}
+          </section>
         )
       })}
     </section>
