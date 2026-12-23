@@ -15,10 +15,13 @@ function AppLayout() {
   const { pathname, search } = useLocation()
   // Choix d'une recette depuis le planning : la barre de navigation est masquée
   const isPickingRecipe = pathname.startsWith('/recipes') && getSelection(new URLSearchParams(search)) != null
+  // Fiche recette : sa barre « Ajouter au planning » prend la place de la navigation
+  const isRecipeDetail = /^\/recipes\/(?!new$|import$)[^/]+$/.test(pathname)
+  const hideNav = isPickingRecipe || isRecipeDetail
 
   return (
     <>
-      <main className={isPickingRecipe ? 'pb-[max(16px,env(safe-area-inset-bottom))]' : 'pb-(--bottom-nav-space)'}>
+      <main className={hideNav ? (isRecipeDetail ? '' : 'pb-[max(16px,env(safe-area-inset-bottom))]') : 'pb-(--bottom-nav-space)'}>
         <Routes>
           <Route path="/" element={<CalendarPage />} />
           <Route path="/recipes" element={<RecipesPage />} />
@@ -32,7 +35,7 @@ function AppLayout() {
       </main>
 
       {/* Masquée sans être démontée, pour garder la mémoire des onglets */}
-      <BottomNav hidden={isPickingRecipe} />
+      <BottomNav hidden={hideNav} />
     </>
   )
 }
