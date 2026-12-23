@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import clsx from 'clsx'
 import { ChevronDown } from 'lucide-react'
 import { countEstimatedLines, getMicronutrientsPerServing, getMissingNutritionIngredients } from '../../../lib/nutrition'
-import { formatGrams, formatKcal, shortFoodName } from '../../../lib/recipeDetail'
+import { formatGrams, shortFoodName } from '../../../lib/recipeDetail'
 
 const formatGramsValue = (value) => `${formatGrams(value)} g`
 
@@ -80,6 +80,22 @@ function Micronutrients({ recipe }) {
   )
 }
 
+const MACRO_COLUMNS = [
+  { key: 'proteins_g', label: 'Prot.', name: 'Protéines', dot: 'bg-terracotta-700' },
+  { key: 'carbs_g', label: 'Gluc.', name: 'Glucides', dot: 'bg-amber-500' },
+  { key: 'fat_g', label: 'Lip.', name: 'Lipides', dot: 'bg-sage-500' },
+  { key: 'fibers_g', label: 'Fib.', name: 'Fibres', dot: null },
+]
+
+const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_repeat(4,38px)] items-start gap-x-1.5'
+
+// « 46,8 » sous 10 g, sinon arrondi au gramme ; « — » si inconnu
+function formatMacro(value) {
+  if (!Number.isFinite(value)) return '—'
+  if (value > 0 && value < 0.1) return '< 0,1'
+  return formatGrams(value)
+}
+
 function CalculationDetail({ recipe }) {
   const [open, setOpen] = useState(false)
   const panelId = useId()
@@ -87,8 +103,8 @@ function CalculationDetail({ recipe }) {
   if (!lines.length) return null
 
   const servings = Number(recipe.servings)
-  const total = recipe.nutrition?.total?.kcal
-  const perServing = recipe.nutrition?.per_serving?.kcal
+  const total = recipe.nutrition?.total
+  const perServing = recipe.nutrition?.per_serving
 
   return (
     <div className="mt-2.5 rounded-2xl border border-sage-200 bg-white px-3.5">
@@ -105,57 +121,83 @@ function CalculationDetail({ recipe }) {
 
       {open ? (
         <div id={panelId} className="border-t border-sage-100 pt-1 pb-3">
-          <p className="mt-2 mb-1 text-xs text-sage-500">
-            Pour la recette entière{servings > 0 ? ` (${servings} portions)` : ''}, d'après la table Ciqual
+          <p className="mt-2 mb-2 text-xs text-sage-500">
+            En grammes, pour la recette entière{servings > 0 ? ` (${servings} portions)` : ''}, d'après la table Ciqual
           </p>
-          <ul>
-            {lines.map((line) => {
-              const counted = line.status !== 'ignored' && line.foodId && line.grams != null
-              let food = 'Non compté'
-              if (line.status !== 'ignored' && !line.foodId) food = 'Non reconnu'
-              else if (counted) food = line.foodName
-              let grams = ''
-              if (counted) {
-                grams =
-                  line.gramsSource === 'estimated'
-                    ? `≈ ${formatGramsValue(line.grams)} (estimé)`
-                    : formatGramsValue(line.grams)
-              }
-              return (
-                <li
-                  key={line.position}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5 border-b border-sage-100 py-[9px]"
-                >
-                  <div className="min-w-0">
-                    <p className={clsx('text-[13px]/[18px] font-medium', counted ? 'text-sage-900' : 'text-sage-500')}>
-                      {line.rawText}
-                    </p>
-                    <p className="mt-px text-[11px]/[15px] text-sage-500">{food}</p>
-                  </div>
-                  <div className="text-right whitespace-nowrap">
-                    <p className={clsx('text-[13px] font-semibold', counted ? 'text-sage-900' : 'text-sage-500')}>
-                      {counted && Number.isFinite(line.kcal) ? formatKcal(line.kcal) : '—'}
-                    </p>
-                    <p className="mt-px text-[11px] text-sage-500">{grams}</p>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-          {Number.isFinite(total) ? (
-            <div className="flex justify-between gap-3 pt-2.5 text-[13px] text-sage-900">
-              <span className="font-semibold">Total</span>
-              <span className="text-right">
-                <b className="font-semibold">{formatKcal(total)}</b>
-                {servings > 0 && Number.isFinite(perServing) ? (
-                  <span className="text-sage-500">
-                    {' '}
-                    ÷ {servings} = {formatKcal(perServing)} par portion
-                  </span>
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className={clsx(ROW_GRID, 'border-b border-sage-200 pb-1.5')}>
+                <th scope="col" className="text-[11px] font-normal text-sage-500">Ingrédient</th>
+                {MACRO_COLUMNS.map((column) => (
+                  <th key={column.key} scope="col" className="text-right text-[11px] font-normal text-sage-500">
+                    <span className="inline-flex items-center gap-1">
+                      {column.dot ? <span aria-hidden="true" className={clsx('size-[6px] rounded-full', column.dot)} /> : null}
+                      <abbr title={column.name} className="no-underline">{column.label}</abbr>
+                    </span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((line) => {
+                const counted = line.status !== 'ignored' && line.foodId && line.grams != null
+                let food = 'Non compté'
+                if (line.status !== 'ignored' && !line.foodId) food = 'Non reconnu'
+                else if (counted) {
+                  const grams =
+                    line.gramsSource === 'estimated'
+                      ? `≈ ${formatGramsValue(line.grams)}, estimé`
+                      : formatGramsValue(line.grams)
+                  food = `${line.foodName} · ${grams}`
+                }
+                return (
+                  <tr key={line.position} className={clsx(ROW_GRID, 'border-b border-sage-100 py-[9px]')}>
+                    <th scope="row" className="min-w-0 font-normal">
+                      <span className={clsx('block text-[13px]/[18px] font-medium', counted ? 'text-sage-900' : 'text-sage-500')}>
+                        {line.rawText}
+                      </span>
+                      <span className="mt-px block text-[11px]/[15px] text-sage-500">{food}</span>
+                    </th>
+                    {MACRO_COLUMNS.map((column) => (
+                      <td
+                        key={column.key}
+                        className={clsx(
+                          'pt-px text-right text-[13px] tabular-nums',
+                          counted ? 'font-semibold text-sage-900' : 'text-sage-500',
+                        )}
+                      >
+                        {counted ? formatMacro(line.nutrients?.[column.key]) : '—'}
+                      </td>
+                    ))}
+                  </tr>
+                )
+              })}
+            </tbody>
+            {total ? (
+              <tfoot>
+                <tr className={clsx(ROW_GRID, 'pt-2.5')}>
+                  <th scope="row" className="text-[13px] font-semibold text-sage-900">Total</th>
+                  {MACRO_COLUMNS.map((column) => (
+                    <td key={column.key} className="text-right text-[13px] font-semibold text-sage-900 tabular-nums">
+                      {formatMacro(total[column.key])}
+                    </td>
+                  ))}
+                </tr>
+                {servings > 0 && perServing ? (
+                  <tr className={clsx(ROW_GRID, 'pt-1')}>
+                    <th scope="row" className="text-[13px] font-normal text-sage-500">
+                      ÷ {servings} = par portion
+                    </th>
+                    {MACRO_COLUMNS.map((column) => (
+                      <td key={column.key} className="text-right text-[13px] text-sage-500 tabular-nums">
+                        {formatMacro(perServing[column.key])}
+                      </td>
+                    ))}
+                  </tr>
                 ) : null}
-              </span>
-            </div>
-          ) : null}
+              </tfoot>
+            ) : null}
+          </table>
         </div>
       ) : null}
     </div>
