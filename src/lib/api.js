@@ -1,4 +1,4 @@
-import { getCode, rejectCode } from './session'
+import { getPassword, lock } from './access'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'https://meal-organizer-back.vercel.app'
 
@@ -142,18 +142,19 @@ function normalizeMealPlanDays(data) {
   return data
 }
 
-// code : code personnel à utiliser à la place de celui de la personne connectée
-async function apiRequest(path, { code = getCode(), ...options } = {}) {
+// password : mot de passe à essayer à la place de celui gardé sur l'appareil
+async function apiRequest(path, { password = getPassword(), ...options } = {}) {
   const response = await fetch(`${API_URL}${path}`, {
     headers: {
       'Content-Type': 'application/json',
-      ...(code ? { Authorization: `Bearer ${code}` } : {}),
+      // Encodé : un en-tête n'accepte pas tous les caractères
+      ...(password ? { Authorization: `Bearer ${encodeURIComponent(password)}` } : {}),
       ...(options.headers ?? {}),
     },
     ...options,
   })
 
-  if (response.status === 401) rejectCode(code)
+  if (response.status === 401) lock(password)
 
   if (!response.ok) {
     let message = 'Une erreur est survenue.'
@@ -185,11 +186,7 @@ async function apiRequest(path, { code = getCode(), ...options } = {}) {
 }
 
 export const api = {
-  getMe: (code) => apiRequest('/api/me', code ? { code } : {}),
-  getUsers: () => apiRequest('/api/users'),
-  createGuest: (name) => apiRequest('/api/users', { method: 'POST', body: JSON.stringify({ name }) }),
-  renewGuestLink: (id) => apiRequest(`/api/users/${id}/code`, { method: 'POST' }),
-  removeGuest: (id) => apiRequest(`/api/users/${id}`, { method: 'DELETE' }),
+  checkPassword: (password) => apiRequest('/api/access', { password }),
   getMealPlan: async (week) => normalizeMealPlanDays(await apiRequest(`/api/meal-plan?week=${week}`)),
   createMealPlanItem: ({ date, slot, type, recipeId, note, position }) =>
     apiRequest('/api/meal-plan/items', {

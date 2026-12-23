@@ -18,7 +18,6 @@ import useUpdateSearchParams from '../hooks/useUpdateSearchParams'
 import { api } from '../lib/api'
 import { getDishTypeLabel } from '../lib/dishType'
 import { getProteinLabel } from '../lib/protein'
-import { useCanEditRecipes } from '../lib/session'
 import {
   FOLDER_FILTER_IDS,
   formatListCount,
@@ -209,8 +208,7 @@ export default function RecipeFolderPage() {
     <p className="text-sm text-sage-500">{emptyFolderMessage}</p>
   )
 
-  const canEditRecipes = useCanEditRecipes()
-  const canEdit = Boolean(canEditRecipes && folder.category && !folder.category.is_default && !selection)
+  const canEdit = Boolean(folder.category && !folder.category.is_default && !selection)
   const showFilters = !folder.notFound && !isSuggestions
 
   return (
