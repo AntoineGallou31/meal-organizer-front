@@ -16,6 +16,7 @@ import { api } from '../lib/api'
 import { formatSlotShort } from '../lib/mealPlan'
 import { formatCookCount, getSourceDomain } from '../lib/recipeDetail'
 import { getWriteErrorMessage, pickFallbackColor, tintColor } from '../lib/recipes'
+import { useCanEditRecipes } from '../lib/session'
 
 const TABS = [
   { id: 'ingredients', label: 'Ingrédients' },
@@ -68,6 +69,7 @@ export default function RecipeDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const canEdit = useCanEditRecipes()
   const [tab, setTab] = useState('ingredients')
   const [plannerOpen, setPlannerOpen] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
@@ -160,7 +162,7 @@ export default function RecipeDetailPage() {
           <button type="button" aria-label="Retour" onClick={() => navigate(-1)} className={roundButton}>
             <ChevronLeft size={22} aria-hidden="true" />
           </button>
-          {recipe ? (
+          {recipe && canEdit ? (
             <div className="flex gap-2">
               <button
                 type="button"
@@ -336,13 +338,15 @@ export default function RecipeDetailPage() {
             >
               Ajouter au planning
             </button>
-            <Link
-              to={`/recipes/${id}/edit`}
-              aria-label="Modifier la recette"
-              className="flex size-[50px] flex-none items-center justify-center rounded-2xl border border-sage-200 bg-white text-sage-700 transition hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-700"
-            >
-              <Pencil size={20} aria-hidden="true" />
-            </Link>
+            {canEdit ? (
+              <Link
+                to={`/recipes/${id}/edit`}
+                aria-label="Modifier la recette"
+                className="flex size-[50px] flex-none items-center justify-center rounded-2xl border border-sage-200 bg-white text-sage-700 transition hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-700"
+              >
+                <Pencil size={20} aria-hidden="true" />
+              </Link>
+            ) : null}
           </div>
         </div>
       ) : null}

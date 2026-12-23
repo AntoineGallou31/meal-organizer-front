@@ -1,3 +1,5 @@
+import { getCode, rejectCode } from './session'
+
 const API_URL = import.meta.env.VITE_API_URL ?? 'https://meal-organizer-back.vercel.app'
 
 function normalizeRecipe(recipe) {
@@ -140,14 +142,18 @@ function normalizeMealPlanDays(data) {
   return data
 }
 
-async function apiRequest(path, options = {}) {
+// code : code personnel à utiliser à la place de celui de la personne connectée
+async function apiRequest(path, { code = getCode(), ...options } = {}) {
   const response = await fetch(`${API_URL}${path}`, {
     headers: {
       'Content-Type': 'application/json',
+      ...(code ? { Authorization: `Bearer ${code}` } : {}),
       ...(options.headers ?? {}),
     },
     ...options,
   })
+
+  if (response.status === 401) rejectCode(code)
 
   if (!response.ok) {
     let message = 'Une erreur est survenue.'
@@ -179,6 +185,11 @@ async function apiRequest(path, options = {}) {
 }
 
 export const api = {
+  getMe: (code) => apiRequest('/api/me', code ? { code } : {}),
+  getUsers: () => apiRequest('/api/users'),
+  createGuest: (name) => apiRequest('/api/users', { method: 'POST', body: JSON.stringify({ name }) }),
+  renewGuestLink: (id) => apiRequest(`/api/users/${id}/code`, { method: 'POST' }),
+  removeGuest: (id) => apiRequest(`/api/users/${id}`, { method: 'DELETE' }),
   getMealPlan: async (week) => normalizeMealPlanDays(await apiRequest(`/api/meal-plan?week=${week}`)),
   createMealPlanItem: ({ date, slot, type, recipeId, note, position }) =>
     apiRequest('/api/meal-plan/items', {

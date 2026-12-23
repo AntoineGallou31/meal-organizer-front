@@ -1,19 +1,20 @@
 import { useId, useMemo } from 'react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import clsx from 'clsx'
-import { ArrowUpDown, Heart, Leaf, Link2, PencilLine, Plus, Sparkles } from 'lucide-react'
+import { ArrowUpDown, Heart, Leaf, Link2, PencilLine, Plus, Sparkles, UserRound } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import ErrorState from '../components/ErrorState'
 import FolderCard from '../components/recipes/FolderCard'
 import RecipePicker from '../components/recipes/RecipePicker'
 import RecipeSearchResults from '../components/recipes/RecipeSearchResults'
 import SearchField from '../components/recipes/SearchField'
-import { FOCUS_RING, MENU_CONTENT_CLASS, MENU_ITEM_CLASS } from '../components/recipes/styles'
+import { FOCUS_RING, MENU_CONTENT_CLASS, MENU_ITEM_CLASS, ROUND_BUTTON_CLASS } from '../components/recipes/styles'
 import useCategories from '../hooks/useCategories'
 import useDebouncedValue from '../hooks/useDebouncedValue'
 import useRecipeStats from '../hooks/useRecipeStats'
 import useScrollRestoration from '../hooks/useScrollRestoration'
 import useUpdateSearchParams from '../hooks/useUpdateSearchParams'
+import { useSession } from '../lib/session'
 import {
   formatCount,
   formatRecipeCount,
@@ -165,6 +166,7 @@ function FoldersPage() {
   const isSearching = search.trim() !== ''
   const term = useDebouncedValue(search.trim(), 250)
 
+  const { user } = useSession()
   const categoriesQuery = useCategories()
   const statsQuery = useRecipeStats()
   const stats = statsQuery.data
@@ -192,7 +194,14 @@ function FoldersPage() {
           <h1 className="text-[26px]/[34px] font-semibold tracking-[-0.02em] text-sage-900">Recettes</h1>
           {subtitle ? <p className="text-xs text-sage-500">{subtitle}</p> : null}
         </div>
-        <AddRecipeMenu />
+        <div className="flex flex-none gap-2">
+          {user?.authEnabled ? (
+            <Link to="/account" aria-label={`Compte de ${user.name}`} className={clsx(ROUND_BUTTON_CLASS, FOCUS_RING)}>
+              <UserRound size={20} aria-hidden="true" />
+            </Link>
+          ) : null}
+          {user?.isOwner === false ? null : <AddRecipeMenu />}
+        </div>
       </header>
 
       <div className="px-4 pt-3.5">
