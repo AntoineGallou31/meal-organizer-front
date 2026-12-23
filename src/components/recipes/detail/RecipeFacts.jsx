@@ -10,7 +10,9 @@ function FactCard({ label, value, muted = false, valueClassName }) {
   return (
     <div className="min-w-0 rounded-xl border border-sage-200 px-2 py-[7px]">
       <p className="text-[10px] font-semibold tracking-[0.05em] text-sage-500 uppercase">{label}</p>
-      <p className={clsx('mt-0.5 text-xs/4 font-semibold', muted ? 'text-sage-500' : 'text-sage-900', valueClassName)}>{value}</p>
+      <p className={clsx('mt-0.5 text-xs/4 font-semibold break-words hyphens-auto', muted ? 'text-sage-500' : 'text-sage-900', valueClassName)}>
+        {value}
+      </p>
     </div>
   )
 }
@@ -70,7 +72,7 @@ export default function RecipeFacts({ recipe }) {
           </span>
           <span
             className={clsx(
-              'mt-0.5 block text-xs/4 font-semibold',
+              'mt-0.5 block text-xs/4 font-semibold break-words hyphens-auto',
               isInSeasonNow || inSeasonCount === 12 ? 'text-lime-800' : 'text-sage-500',
             )}
           >
